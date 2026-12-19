@@ -103,6 +103,10 @@
       white-space: nowrap;
     }
 
+    .brand-mode.easy {
+      color: var(--muted);
+    }
+
     .brand-mode.nightmare {
       color: var(--danger);
     }
@@ -274,7 +278,7 @@
     .mode-switch {
       margin-top: 16px;
       display: inline-grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(3, auto);
       border: 1px solid var(--border-strong);
       border-radius: 8px;
       padding: 3px;
@@ -321,15 +325,22 @@
       font-family: var(--font-sans);
       font-size: 13px;
       font-weight: 600;
-      padding: 7px 18px;
+      padding: 7px 14px;
       border-radius: 6px;
       cursor: pointer;
+      white-space: nowrap;
       transition: background-color 0.15s ease, color 0.15s ease;
     }
 
     .mode-opt.active {
       background: var(--accent);
       color: var(--accent-fg);
+    }
+
+    .mode-opt.active.easy {
+      background: var(--surface-elevated);
+      color: var(--fg);
+      box-shadow: inset 0 0 0 1px var(--border-strong);
     }
 
     .mode-opt.active.nightmare {
@@ -460,6 +471,11 @@
 
     .tag-std {
       color: var(--accent);
+      font-weight: 600;
+    }
+
+    .tag-easy {
+      color: var(--muted);
     }
 
     .btn-row {
@@ -618,10 +634,11 @@
         </p>
 
         <div class="mode-switch" role="group" aria-label="难度选择">
-          <button id="modeStd" class="mode-opt active" type="button">标准模式</button>
-          <button id="modeNm" class="mode-opt" type="button">噩梦模式 · 1.5x分</button>
+          <button id="modeEasy" class="mode-opt" type="button">简单 · 经典</button>
+          <button id="modeStd" class="mode-opt active" type="button">标准 · 1.2x分</button>
+          <button id="modeNm" class="mode-opt" type="button">噩梦 · 1.5x分</button>
         </div>
-        <div id="modeDesc" class="mode-desc">3 格护盾 · 40 秒首遇 Boss · 无上限连击</div>
+        <div id="modeDesc" class="mode-desc">3 格护盾 · 40 秒首遇 Boss · 全精英敌机 · 1.2x 分数</div>
 
         <div class="touch-switch" role="group" aria-label="触屏操控模式">
           <button id="touchDual" class="touch-opt active" type="button">触屏：双摇杆</button>
@@ -744,6 +761,7 @@
     const btnPauseMenu = document.getElementById('btnPauseMenu');
     const btnRestart = document.getElementById('btnRestart');
     const btnOverMenu = document.getElementById('btnOverMenu');
+    const modeEasy = document.getElementById('modeEasy');
     const modeStd = document.getElementById('modeStd');
     const modeNm = document.getElementById('modeNm');
     const modeDesc = document.getElementById('modeDesc');
@@ -790,7 +808,7 @@
           combo: null,
           kills: null,
           bosses: 0,
-          diff: 'standard',
+          diff: 'easy',
           legacy: true
         });
         list.sort((a, b) => b.score - a.score);
@@ -814,7 +832,11 @@
         return;
       }
       tbody.innerHTML = rows.map((r, i) => {
-        const modeLabel = r.diff === 'nightmare' ? '<span class="tag-nm">噩梦</span>' : '<span class="tag-std">标准</span>';
+        const modeLabel = r.diff === 'nightmare'
+          ? '<span class="tag-nm">噩梦</span>'
+          : r.diff === 'easy'
+            ? '<span class="tag-easy">简单</span>'
+            : '<span class="tag-std">标准</span>';
         const comboStr = r.combo ? 'x' + r.combo : '—';
         const killStr = r.kills != null ? `${r.kills} / ${r.bosses || 0}` : '原纪录';
         return `<tr class="${i === 0 ? 'top1' : ''}">
@@ -935,17 +957,24 @@
 
     function setDifficulty(diff) {
       selectedDifficulty = diff;
+      const isEasy = diff === 'easy';
+      const isStd = diff === 'standard';
       const isNm = diff === 'nightmare';
-      modeStd.classList.toggle('active', !isNm);
+      modeEasy.classList.toggle('active', isEasy);
+      modeEasy.classList.toggle('easy', isEasy);
+      modeStd.classList.toggle('active', isStd);
       modeNm.classList.toggle('active', isNm);
       modeNm.classList.toggle('nightmare', isNm);
       btnStart.classList.toggle('nightmare', isNm);
       btnRestart.classList.toggle('nightmare', isNm);
-      btnStart.textContent = isNm ? '进入噩梦切光' : '开始切光';
-      modeDesc.textContent = isNm
-        ? '2 格护盾 · 全精英提前登场 · 28 秒高频 Boss · 1.5x 分数加成'
-        : '3 格护盾 · 40 秒首遇 Boss · 无上限连击与段位评级';
+      btnStart.textContent = isNm ? '进入噩梦切光' : isEasy ? '开始经典切光' : '开始标准切光';
+      modeDesc.textContent = isEasy
+        ? '初始原版节奏 · 3 格护盾 · 无 Boss / 无狙击与引力井 · 1.0x 分数'
+        : isNm
+          ? '2 格护盾 · 全精英提前登场 · 28 秒高频 Boss · 1.5x 分数加成'
+          : '3 格护盾 · 40 秒首遇 Boss · 含裂光狙与引力井 · 1.2x 分数加成';
     }
+    modeEasy.addEventListener('click', () => setDifficulty('easy'));
     modeStd.addEventListener('click', () => setDifficulty('standard'));
     modeNm.addEventListener('click', () => setDifficulty('nightmare'));
 
@@ -1075,7 +1104,9 @@
       return { label: 'D', color: P.muted };
     }
 
-    function getComboDuration(combo, isNm) {
+    function getComboDuration(combo, diff) {
+      if (diff === 'easy') return 3.35;
+      const isNm = diff === 'nightmare';
       const base = isNm ? 2.65 : 3.35;
       const floor = isNm ? 1.75 : 2.15;
       const tighten = Math.max(0, combo - 20) * 0.015;
@@ -1172,7 +1203,9 @@
     }
 
     function scoreMultiplier() {
-      return state.diff === 'nightmare' ? 1.5 : 1.0;
+      if (state.diff === 'nightmare') return 1.5;
+      if (state.diff === 'standard') return 1.2;
+      return 1.0;
     }
 
     function syncHud() {
@@ -1184,8 +1217,11 @@
       hudBest.textContent = Math.floor(bestScore).toLocaleString();
 
       const isNm = state.diff === 'nightmare';
-      brandMode.textContent = `${isNm ? 'NIGHTMARE' : 'STANDARD'} · WAVE ${state.wave}`;
+      const isEasy = state.diff === 'easy';
+      const label = isNm ? 'NIGHTMARE' : isEasy ? 'EASY' : 'STANDARD';
+      brandMode.textContent = `${label} · WAVE ${state.wave}`;
       brandMode.classList.toggle('nightmare', isNm);
+      brandMode.classList.toggle('easy', isEasy);
 
       const pips = hudShields.children;
       for (let i = 0; i < pips.length; i++) {
@@ -1196,11 +1232,13 @@
     }
 
     function addPopup(x, y, text, color, scale = 1) {
+      if (state.popups.length >= 45) state.popups.shift();
       state.popups.push({ x, y, vy: -40 * S, text, color, scale, life: 0.82, maxLife: 0.82 });
     }
 
     function burstParticles(x, y, color, count = 12, speed = 220, angleBias = null) {
       for (let i = 0; i < count; i++) {
+        if (state.particles.length >= 220) state.particles.shift();
         const a = angleBias !== null ? angleBias + (Math.random() - 0.5) * 1.15 : Math.random() * Math.PI * 2;
         const spd = (0.35 + Math.random() * 0.85) * speed * S;
         state.particles.push({
@@ -1321,7 +1359,7 @@
       state.score = 0;
       state.combo = 1;
       state.maxCombo = 1;
-      state.comboMaxTime = getComboDuration(1, isNm);
+      state.comboMaxTime = getComboDuration(1, diff);
       state.comboTimer = 0;
       state.kills = 0;
       state.bossKills = 0;
@@ -1334,7 +1372,7 @@
       state.shake = 0;
       state.spawnTimer = 0.35;
       state.overdriveSpawnTimer = isNm ? 20 : 17;
-      state.nextBossTime = isNm ? 28 : 40;
+      state.nextBossTime = diff === 'easy' ? Infinity : (isNm ? 28 : 40);
       state.bossWarningTimer = 0;
       state.boss = null;
       state.touchHintTimer = 4.5;
@@ -1431,7 +1469,7 @@
     function bumpCombo(amount = 1) {
       state.combo += amount;
       state.maxCombo = Math.max(state.maxCombo, state.combo);
-      state.comboMaxTime = getComboDuration(state.combo, state.diff === 'nightmare');
+      state.comboMaxTime = getComboDuration(state.combo, state.diff);
       state.comboTimer = state.comboMaxTime;
     }
 
@@ -2004,8 +2042,9 @@
 
       state.wave = 1 + Math.floor(state.time / (isNm ? 12 : 15));
 
-      // Boss trigger logic
-      if (!state.boss && state.bossWarningTimer <= 0 && state.time >= state.nextBossTime) {
+      // Boss trigger logic (disabled in easy classic mode)
+      const isEasy = state.diff === 'easy';
+      if (!isEasy && !state.boss && state.bossWarningTimer <= 0 && state.time >= state.nextBossTime) {
         state.bossWarningTimer = 1.35;
         sfx.bossWarn();
       }
@@ -2014,13 +2053,19 @@
         if (state.bossWarningTimer <= 0) spawnBoss();
       }
 
-      // Enemy spawning (reduced cap during Boss fights so arena stays readable)
-      const baseCap = state.boss ? (isNm ? 6 : 4) : Math.min(isNm ? 18 : 14, (isNm ? 6 : 5) + Math.floor(state.time / (isNm ? 9 : 11)));
+      // Enemy spawning (easy = original v1 4-enemy roster; standard/nightmare include Sniper & Void)
+      const baseCap = state.boss
+        ? (isNm ? 6 : 4)
+        : Math.min(isNm ? 18 : 14, (isNm ? 6 : 5) + Math.floor(state.time / (isNm ? 9 : 11)));
       state.spawnTimer -= dt;
       if (state.spawnTimer <= 0 && state.enemies.length < baseCap) {
         const roll = Math.random();
         let type = 'shard';
-        if (isNm) {
+        if (isEasy) {
+          if (state.time > 36 && roll < 0.20) type = 'aegis';
+          else if (state.time > 22 && roll < 0.42) type = 'pulse';
+          else if (state.time > 10 && roll < 0.68) type = 'lancer';
+        } else if (isNm) {
           if (state.time > 24 && roll < 0.14) type = 'void';
           else if (state.time > 14 && roll < 0.30) type = 'sniper';
           else if (state.time > 18 && roll < 0.45) type = 'aegis';
@@ -2034,7 +2079,7 @@
           else if (state.time > 9 && roll < 0.78) type = 'lancer';
         }
         spawnEnemy(type);
-        const cadence = Math.max(isNm ? 0.42 : 0.54, (isNm ? 1.25 : 1.52) - state.time * 0.015);
+        const cadence = Math.max(isNm ? 0.42 : 0.55, (isNm ? 1.25 : 1.55) - state.time * 0.015);
         state.spawnTimer = cadence * (state.boss ? 1.45 : 1.0) * (0.8 + Math.random() * 0.4);
       }
 
@@ -2068,7 +2113,7 @@
         // Slice regular enemies
         for (let i = state.enemies.length - 1; i >= 0; i--) {
           const e = state.enemies[i];
-          if (e.warp > 0 || p.dashHits.has(e.id)) continue;
+          if (!e || e.warp > 0 || p.dashHits.has(e.id)) continue;
           if (distToSegment(e.x, e.y, prevX, prevY, p.x, p.y) <= e.radius + slashPad) {
             p.dashHits.add(e.id);
             if (e.type === 'aegis' && state.overdriveTimer <= 0) {
@@ -2240,6 +2285,7 @@
       const speedScale = isNm ? 1.22 : 1.0;
       for (let i = state.enemies.length - 1; i >= 0; i--) {
         const e = state.enemies[i];
+        if (!e) continue;
         e.rot += dt * (e.type === 'overdrive' ? 2.4 : e.type === 'void' ? -2.2 : 1.1);
         if (e.warp > 0) { e.warp = Math.max(0, e.warp - dt); continue; }
         if (e.stun > 0) e.stun = Math.max(0, e.stun - dt);
@@ -2337,6 +2383,7 @@
       // Active Beams collision
       for (let i = state.beams.length - 1; i >= 0; i--) {
         const bm = state.beams[i];
+        if (!bm) { state.beams.splice(i, 1); continue; }
         bm.life -= realDt;
         if (!bm.hitPlayer && bm.life > bm.maxLife * 0.35 && !p.dashing && p.dashGrace <= 0 && p.invuln <= 0) {
           if (distToSegment(p.x, p.y, bm.x1, bm.y1, bm.x2, bm.y2) <= p.radius + bm.width * 0.45) {
